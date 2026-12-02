@@ -78,10 +78,26 @@ function inicio(){const P=S.perfil,meta=sum(S.items,i=>i.preco),ar=sum(S.items,i
 const wisps=Array.from({length:14},(_,i)=>h('i',{class:'wisp',style:`left:${(i*7.3+4)%96}%;--s:${8+(i*5)%16}px;--t:${7+(i*3)%7}s;--x:${(i%2?1:-1)*(20+i*4)}px;animation-delay:-${(i*1.7)%9}s`}));
 const fl=SPR.map(([k,l,t,w],i)=>h('img',{class:'fl'+(i>3?' m0':''),'data-d':(i%3+1)*14,alt:'',src:SP[k],style:`left:${l}%;top:${t}%;width:clamp(54px,${w}vw,${w*14}px);animation-delay:${i*.6}s`}));
 return h('section',{id:'inicio',class:'dk zz'},h('h1',{class:'word'},P.nome||'PKA'),wisps,h('img',{class:'hc',src:CHAR,alt:P.nome}),fl,h('div',{class:'tag'},h('span',{class:'hero-kicker'},'PokeAlliance · Criador de conteúdo'),h('h3',{},'Do PKA ao setup gamer'),h('p',{},P.bio),h('div',{class:'bar'},h('i',{class:'g1',style:'width:'+pc(ar,meta)+'%'}),h('i',{class:'g2',style:'width:'+Math.min(pc(fa,meta),100-pc(ar,meta))+'%'})),h('small',{},num(pc(ar+fa,meta))+'% da meta do setup · '+brl(ar+fa)),h('div',{class:'hero-actions'},h('a',{class:'cta',href:'#painel'},'Acompanhar projeto'),h('a',{class:'cta',href:'#videos'},'Ver conteúdos'))))}
-function render(){const y=scrollY;app.innerHTML='';app.append(inicio(),sobre(),setup(),painel(),videos(),community(),apoio(),h('footer',{class:'ft'},'© 2026 '+(S.perfil.nome||'')+' · Poke Alliance · Time Ghost'));$('#logo').textContent=S.perfil.nome||'PKA';const l=$('#live');l.className='live'+(S.perfil.live?' on':'');l.textContent=S.perfil.live?'● AO VIVO':'Offline';const tb=$('#tb');tb.innerHTML='';if(canEdit)tb.append(h('div',{class:'tbar'},h('button',{class:'cta sm',on:{click:()=>{editing=!editing;render()}}},editing?'✓ Concluir edição':'✏️ Editar site'),editing?h('button',{class:'cta sm',on:{click:()=>{S.perfil.live=!S.perfil.live;save()}}},S.perfil.live?'Encerrar live':'Entrar ao vivo'):null,editing?h('span',{class:'hn'},'Clique nos campos para alterar'):null,h('span',{id:'st'},stat)));scrollTo(0,y)}
+function render(){const y=scrollY;app.innerHTML='';app.append(inicio(),sobre(),setup(),painel(),videos(),community(),apoio(),h('footer',{class:'ft'},'© 2026 '+(S.perfil.nome||'')+' · Poke Alliance · Time Ghost'));$('#logo').textContent=S.perfil.nome||'PKA';const l=$('#live');l.className='live'+(S.perfil.live?' on':'');l.textContent=S.perfil.live?'● AO VIVO':'Offline';paintTwitch();const tb=$('#tb');tb.innerHTML='';if(canEdit)tb.append(h('div',{class:'tbar'},h('button',{class:'cta sm',on:{click:()=>{editing=!editing;render()}}},editing?'✓ Concluir edição':'✏️ Editar site'),editing?h('button',{class:'cta sm',on:{click:()=>{S.perfil.live=!S.perfil.live;save()}}},S.perfil.live?'Encerrar live':'Entrar ao vivo'):null,editing?h('span',{class:'hn'},'Clique nos campos para alterar'):null,h('span',{id:'st'},stat)));scrollTo(0,y)}
 addEventListener('mousemove',e=>{if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;const mx=e.clientX/innerWidth-.5,my=e.clientY/innerHeight-.5;document.querySelectorAll('.fl').forEach(f=>{const d=+f.dataset.d;f.style.transform=`translate(${-mx*d}px,${-my*d}px)`})});
 function splash(){let seen=false;try{seen=sessionStorage.getItem('s')}catch(e){}if(seen||location.hash||matchMedia('(prefers-reduced-motion:reduce)').matches)return;const n=S.perfil.nome||'';const s=h('div',{class:'splash',role:'button',tabindex:'0','aria-label':'Entrar no site'},h('div',{},h('h2',{},[...n].map((c,i)=>h('span',{style:'animation-delay:'+i*.09+'s'},c===' '?'\u00a0':c))),h('p',{},'clique em qualquer lugar para entrar')));document.body.append(s);let done=0;const go=()=>{if(done)return;done=1;try{sessionStorage.setItem('s','1')}catch(e){}removeEventListener('keydown',go);s.classList.add('out');setTimeout(()=>s.remove(),800)};s.addEventListener('click',go);s.addEventListener('touchstart',go,{passive:true});addEventListener('keydown',go);s.focus()}
+let twitchStatus=null;
+function paintTwitch(){
+ const l=document.getElementById('live'); if(!l)return;
+ const s=twitchStatus;
+ l.className='live'+(s?.live===true?' on':'');
+ l.textContent=s?.live===true?'● AO VIVO':s?.live===false?'Offline':'Status indisponível';
+ l.title=s?.live===true?s.title+' · '+s.viewers+' espectadores':'Abrir Twitch';
+ l.style.cursor='pointer';l.setAttribute('role','link');l.tabIndex=0;
+ l.onclick=()=>window.open('https://www.twitch.tv/its_neblina','_blank','noopener,noreferrer');
+ l.onkeydown=e=>{if(e.key==='Enter')l.click()};
+}
+async function refreshTwitch(){
+ try{const r=await fetch('/api/twitch');if(!r.ok)throw Error();const s=await r.json();if(typeof s.live!=='boolean')throw Error();const changed=S.perfil.live!==s.live;twitchStatus=s;S.perfil.live=s.live;if(changed&&!ed())render();else paintTwitch();}
+ catch(e){twitchStatus=null;paintTwitch();}
+}
 render();
+refreshTwitch();setInterval(refreshTwitch,60000);
 const back=h('a',{class:'backtop',href:'#inicio','aria-label':'Voltar ao início'},'↑');document.body.append(back);
 function navHighlight(){let active='inicio';document.querySelectorAll('#app > section').forEach(sec=>{if(sec.getBoundingClientRect().top<150)active=sec.id});document.querySelectorAll('.top a').forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+active));back.hidden=scrollY<350}addEventListener('scroll',navHighlight,{passive:true});navHighlight();
 if(TABS.some(t=>t[0]===location.hash.slice(1)))setTimeout(()=>document.getElementById('painel').scrollIntoView(),100);
