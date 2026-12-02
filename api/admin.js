@@ -23,7 +23,7 @@ res.setHeader('Set-Cookie','neblina_session='+t+'; Path=/; HttpOnly; Secure; Sam
 }
 if(!token||!await redis('GET',prefix+token))return res.status(401).end();
 if(action==='logout'){await redis('DEL',prefix+token);res.setHeader('Set-Cookie','neblina_session=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0');return res.json({ok:true});}
-if(action==='state'){const s=body.state;if(!s||typeof s!=='object'||Array.isArray(s)||!s.perfil||!['items','farm','vendas','drops','invest','gastos','saldo','prom','cot','projetos','time'].every(k=>Array.isArray(s[k])))return res.status(400).end();const raw=JSON.stringify(s);if(Buffer.byteLength(raw)>3000000)return res.status(413).end();await redis('SET',stateKey,raw);return res.json({ok:true});}
+if(action==='state'){const s=body.state;if(!s||typeof s!=='object'||Array.isArray(s)||!s.perfil||!['items','farm','vendas','drops','invest','gastos','saldo','prom','cot','projetos','time'].every(k=>Array.isArray(s[k])))return res.status(400).end();const raw=JSON.stringify(s);if(Buffer.byteLength(raw)>3000000)return res.status(413).end();await redis('EVAL',"local old=redis.call('GET',KEYS[1]); if old then redis.call('SET',KEYS[2],old,'EX',604800) end; redis.call('SET',KEYS[1],ARGV[1]); return 1",2,stateKey,stateKey+':backup',raw);return res.json({ok:true});}
 return res.status(404).end();
 }catch(e){return res.status(503).json({error:'Serviço temporariamente indisponível'});}
 };
