@@ -18,7 +18,16 @@ const p=(await json('https://api.livepix.gg/v2/payments/'+encodeURIComponent(id)
 if(!p||p.id!==id||p.currency!=='BRL'||!Number.isSafeInteger(p.amount)||p.amount<=0||!Number.isFinite(Date.parse(p.createdAt)))return res.status(422).end();
 if(Date.parse(p.createdAt)<since)return res.status(200).end();
 const record={id,amountCents:p.amount,currency:'BRL',createdAt:p.createdAt,source:'livepix',feeCents:null,netCents:null,status:'pending_reconciliation'};
-await redis('HSETNX',key,id,JSON.stringify(record));
+const inserted=await redis('HSETNX',key,id,JSON.stringify(record));
+if(inserted===1&&process.env.DISCORD_DONATIONS_ENABLED==='true'&&process.env.DISCORD_DONATIONS_WEBHOOK){
+try{
+const u=new URL(process.env.DISCORD_DONATIONS_WEBHOOK);
+if(u.protocol==='https:'&&u.hostname==='discord.com'&&/^\/api\/webhooks\/\d+\/[\w-]+$/.test(u.pathname)&&!u.username&&!u.password&&!u.search&&!u.hash){
+const response=await fetch(u.href,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'Neblina • Projeto',allowed_mentions:{parse:[]},embeds:[{title:'Nova contribuição LivePix',description:'Uma contribuição foi registrada. O valor líquido e a destinação à meta serão conferidos no painel.',color:10118359,fields:[{name:'Valor bruto',value:(p.amount/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}],timestamp:new Date().toISOString()}]}),signal:AbortSignal.timeout(5000)});
+if(!response.ok)console.warn('Discord donation notification failed',response.status);
+}
+}catch(e){console.warn('Discord donation notification unavailable');}
+}
 if(typeof p.proof==='string'&&p.proof&&typeof p.reference==='string'&&p.reference){
 const q=new URLSearchParams({proof:p.proof,reference:p.reference,currency:'BRL',limit:'100'});
 const messages=(await json('https://api.livepix.gg/v2/messages?'+q,{headers:{Authorization:'Bearer '+t.access_token}})).data;
