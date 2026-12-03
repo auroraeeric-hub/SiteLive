@@ -1,6 +1,6 @@
 const crypto=require('node:crypto');
 const origin='https://site-lives.vercel.app', prefix='neblina:admin:', stateKey='neblina:site:state';
-async function redis(...args){const r=await fetch(process.env.KV_REST_API_URL,{method:'POST',headers:{Authorization:'Bearer '+process.env.KV_REST_API_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(args)});const d=await r.json();if(!r.ok||d.error)throw Error('storage');return d.result;}
+async function redis(...args){const r=await fetch(process.env.KV_REST_API_URL,{method:'POST',signal:AbortSignal.timeout(8000),headers:{Authorization:'Bearer '+process.env.KV_REST_API_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(args)});const d=await r.json();if(!r.ok||d.error)throw Error('storage');return d.result;}
 const hash=s=>crypto.createHash('sha256').update(s).digest();
 const cookie=req=>(req.headers.cookie||'').match(/(?:^|;\s*)neblina_session=([a-f0-9]{64})(?:;|$)/)?.[1];
 module.exports=async(req,res)=>{
@@ -18,7 +18,7 @@ const ip=String(req.headers['x-real-ip']||req.headers['x-forwarded-for']||'unkno
 const count=await redis('EVAL',"local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],900) end; return n",1,k);
 if(count>8)return res.status(429).json({error:'Muitas tentativas. Aguarde 15 minutos.'});
 if(typeof body.secret!=='string'||!crypto.timingSafeEqual(hash(body.secret),hash(secret)))return res.status(403).json({error:'Senha incorreta'});
-const t=crypto.randomBytes(32).toString('hex');await redis('SET',prefix+t,'1','EX',28800);await redis('DEL',k);
+if(token)await redis('DEL',prefix+token);const t=crypto.randomBytes(32).toString('hex');await redis('SET',prefix+t,'1','EX',28800);await redis('DEL',k);
 res.setHeader('Set-Cookie','neblina_session='+t+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=28800');return res.json({ok:true});
 }
 if(!token||!await redis('GET',prefix+token))return res.status(401).end();
