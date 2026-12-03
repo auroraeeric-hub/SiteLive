@@ -3,9 +3,12 @@ const key='neblina:projects:private',origin='https://site-lives.vercel.app';
 const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 async function redis(...args){const r=await fetch(process.env.KV_REST_API_URL,{method:'POST',headers:{Authorization:'Bearer '+process.env.KV_REST_API_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(args),signal:AbortSignal.timeout(8000)});const d=await r.json();if(!r.ok||d.error)throw Error('storage');return d.result;}
 module.exports=async(req,res)=>{res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');try{
+if(req.method==='POST'&&req.query.action==='visit'){if(req.headers.origin!==origin)return res.status(403).end();const day=new Date().toISOString().slice(0,10);await redis('EVAL',"local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],7776000) end; return n",1,'neblina:views:'+day);return res.status(204).end();}
 if(req.method==='GET'&&req.query.action==='public'){const raw=await redis('GET',key);const all=raw?JSON.parse(raw):[];return res.json({projects:all.filter(p=>p.status!=='draft'&&p.publication?.enabled===true).map(p=>({id:p.id,name:p.publication.title,status:p.status,description:p.publication.description,goal:p.publication.goal,progress:p.publication.progress,unit:p.publication.unit,accent:p.publication.accent||'#b57bff',cover:p.publication.cover||''}))});}
 const token=(req.headers.cookie||'').match(/(?:^|;\s*)neblina_session=([a-f0-9]{64})(?:;|$)/)?.[1];
 if(!token||!await redis('GET','neblina:admin:'+token))return res.status(401).end();
+if(req.method==='GET'&&req.query.action==='analytics'){const days=Array.from({length:30},(_,i)=>new Date(Date.now()-(29-i)*86400000).toISOString().slice(0,10));const counts=await redis('MGET',...days.map(d=>'neblina:views:'+d));return res.json({days:days.map((date,i)=>({date,views:Number(counts[i])||0}))});}
+if(req.method==='GET'&&req.query.action==='legacy'){const raw=await redis('GET','neblina:site:state');if(!raw)return res.json({initialized:false});const s=JSON.parse(raw);return res.json({initialized:true,items:s.items||[],farm:s.farm||[],vendas:s.vendas||[],gastos:s.gastos||[],invest:s.invest||[]});}
 const raw=await redis('GET',key),revision=hash(raw||''),projects=raw?JSON.parse(raw):[];
 if(req.method==='GET'&&req.query.action==='backup'){const backup=await redis('GET',key+':backup');return res.json({available:!!backup,revision:backup?hash(backup):null,count:backup?JSON.parse(backup).length:0});}
 if(req.method==='GET')return res.json({projects,revision});
