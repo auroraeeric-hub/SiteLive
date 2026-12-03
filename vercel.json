@@ -1,3 +1,37 @@
 {
-  "framework": null
+  "framework": null,
+  "rewrites": [
+    {
+      "source": "/api/livepix/status",
+      "destination": "/api/livepix?route=status"
+    },
+    {
+      "source": "/api/livepix/webhook",
+      "destination": "/api/livepix?route=webhook"
+    },
+    {
+      "source": "/api/livepix/history",
+      "destination": "/api/livepix?route=history"
+    },
+    {
+      "source": "/api/livepix/reconcile",
+      "destination": "/api/livepix?route=reconcile"
+    },
+    {
+      "source": "/api/livepix/allocate",
+      "destination": "/api/livepix?route=allocate"
+    },
+    {
+      "source": "/api/discord-test",
+      "destination": "/api/discord?route=test"
+    },
+    {
+      "source": "/api/discord-events",
+      "destination": "/api/discord?route=events"
+    },
+    {
+      "source": "/server/:path*",
+      "destination": "/404"
+    }
+  ]
 }
