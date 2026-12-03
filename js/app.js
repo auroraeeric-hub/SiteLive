@@ -153,3 +153,5 @@ async function refreshTikTok(){try{const r=await fetch('/api/tiktok/videos');if(
 
 
 refreshPublishedProjects();
+
+fetch('/api/projects?action=visit',{method:'POST',keepalive:true}).catch(()=>{});
