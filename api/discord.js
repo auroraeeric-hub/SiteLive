@@ -1,0 +1,1 @@
+const handlers={test:require('../server/discord-test'),events:require('../server/discord-events')}; module.exports=(req,res)=>{const k=req.query.route;return Object.prototype.hasOwnProperty.call(handlers,k)?handlers[k](req,res):res.status(404).end();};
